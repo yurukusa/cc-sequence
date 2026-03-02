@@ -1,5 +1,8 @@
 # cc-sequence
 
+[![npm version](https://img.shields.io/npm/v/cc-sequence.svg)](https://www.npmjs.com/package/cc-sequence)
+[![npm downloads](https://img.shields.io/npm/dm/cc-sequence.svg)](https://www.npmjs.com/package/cc-sequence)
+
 Analyze Claude Code 3-tool sequences (trigrams). What follows what follows what?
 
 ```

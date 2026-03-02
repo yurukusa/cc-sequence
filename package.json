@@ -1,7 +1,7 @@
 {
   "name": "cc-sequence",
   "version": "1.0.0",
-  "description": "Analyze Claude Code 3-tool sequences (trigrams) — what follows what follows what?",
+  "description": "Analyze Claude Code 3-tool sequences (trigrams) \u2014 what follows what follows what?",
   "type": "module",
   "bin": {
     "cc-sequence": "./cli.mjs"
@@ -14,7 +14,11 @@
     "ai",
     "developer-tools",
     "analytics",
-    "sessions"
+    "sessions",
+    "claude",
+    "anthropic",
+    "cli",
+    "productivity"
   ],
   "author": "yurukusa",
   "license": "MIT",
