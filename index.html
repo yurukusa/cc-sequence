@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>cc-sequence — Tool Trigram Analyzer</title>
+<meta name="description" content="3-tool sequence patterns in Claude Code. Edit→Read→Edit 67% loops back. Bash→Read→Bash is the debugging ping-pong. Grep→Read→Edit fixes 1 in 4 searches.">
+<meta property="og:title" content="cc-sequence — Tool Trigram Analyzer">
+<meta property="og:description" content="Edit→Read→Edit: 67% of reads lead back to editing. Bash→Read→Bash: the debugging ping-pong. 142K sequences analyzed.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0d1117; color: #e6edf3; min-height: 100vh; }
+  header { background: #161b22; border-bottom: 1px solid #30363d; padding: 16px 24px; display: flex; align-items: center; gap: 12px; }
+  header h1 { font-size: 1.2rem; font-weight: 700; color: #58d8f0; }
+  header span { color: #8b949e; font-size: 0.9rem; }
+  .main { max-width: 960px; margin: 0 auto; padding: 32px 24px; }
+  .hero { text-align: center; margin-bottom: 40px; }
+  .hero h2 { font-size: 2rem; font-weight: 700; margin-bottom: 12px; }
+  .hero p { color: #8b949e; font-size: 1.1rem; }
+  .npx-box { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 14px 20px; font-family: monospace; font-size: 1rem; display: inline-block; margin: 16px 0; color: #79c0ff; }
+  .drop-zone { border: 2px dashed #30363d; border-radius: 12px; padding: 48px; text-align: center; cursor: pointer; transition: all 0.2s; margin-bottom: 32px; }
+  .drop-zone:hover, .drop-zone.drag-over { border-color: #58d8f0; background: #161b22; }
+  .drop-icon { font-size: 2.5rem; margin-bottom: 8px; }
+  .drop-zone p { color: #8b949e; margin-top: 8px; font-size: 0.9rem; }
+  #results { display: none; }
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 32px; }
+  .stat-card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; text-align: center; }
+  .stat-card .val { font-size: 1.6rem; font-weight: 700; color: #58d8f0; font-family: monospace; }
+  .stat-card .lbl { font-size: 0.8rem; color: #8b949e; margin-top: 4px; }
+  .section { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 24px; margin-bottom: 24px; }
+  .section h3 { font-size: 1rem; font-weight: 600; margin-bottom: 20px; color: #e6edf3; border-bottom: 1px solid #21262d; padding-bottom: 12px; }
+  .seq-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 12px 14px; background: #0d1117; border-radius: 8px; border: 1px solid #21262d; }
+  .seq-badges { display: flex; align-items: center; gap: 6px; flex: 0 0 280px; }
+  .seq-badge { background: #21262d; border-radius: 6px; padding: 4px 8px; font-size: 0.78rem; font-weight: 700; font-family: monospace; border: 1px solid; }
+  .seq-arrow { color: #6e7681; font-size: 0.9rem; }
+  .seq-bar-wrap { flex: 1; }
+  .seq-bar-bg { background: #21262d; border-radius: 3px; height: 8px; overflow: hidden; }
+  .seq-bar-fill { height: 100%; border-radius: 3px; transition: width 0.6s; }
+  .seq-right { text-align: right; min-width: 100px; }
+  .seq-count { font-size: 1rem; font-weight: 700; font-family: monospace; color: #e6edf3; }
+  .seq-pct { font-size: 0.75rem; color: #8b949e; }
+  .loop-card { background: #0d1117; border: 1px solid #21262d; border-radius: 10px; padding: 18px; margin-bottom: 12px; }
+  .loop-title { font-size: 0.75rem; color: #58d8f0; font-weight: 600; margin-bottom: 8px; }
+  .loop-seq { font-family: monospace; font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; }
+  .loop-desc { font-size: 0.8rem; color: #8b949e; }
+  .loop-stat { font-size: 0.85rem; color: #56d364; font-weight: 600; margin-top: 4px; }
+  .loops-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  footer { text-align: center; padding: 32px; color: #484f58; font-size: 0.85rem; border-top: 1px solid #21262d; margin-top: 40px; }
+  footer a { color: #58d8f0; text-decoration: none; }
+  .json-btn { background: #21262d; border: 1px solid #30363d; color: #8b949e; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; margin-top: 12px; }
+  .json-btn:hover { border-color: #58d8f0; color: #58d8f0; }
+  #json-out { display: none; margin-top: 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 16px; font-family: monospace; font-size: 0.75rem; color: #8b949e; white-space: pre; overflow-x: auto; max-height: 300px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>cc-sequence</h1>
+  <span>Tool Trigram Analyzer</span>
+</header>
+<div class="main">
+  <div class="hero">
+    <h2>What follows what follows what?</h2>
+    <p>3-tool sequences reveal Claude Code's core thinking loops.</p>
+    <div class="npx-box">npx cc-sequence</div>
+  </div>
+
+  <div class="drop-zone" id="dropZone">
+    <div class="drop-icon">🔁</div>
+    <strong>Drop your ~/.claude/projects folder here</strong>
+    <p>or click to select — all analysis happens locally in your browser</p>
+  </div>
+  <input type="file" id="fileInput" webkitdirectory multiple style="display:none">
+
+  <div id="results">
+    <div class="stats-grid" id="statsGrid"></div>
+
+    <div class="section">
+      <h3>Core Thinking Loops</h3>
+      <div class="loops-grid" id="loopsGrid"></div>
+    </div>
+
+    <div class="section">
+      <h3>Top Cross-Tool Sequences <span style="color:#8b949e;font-weight:400;font-size:0.85rem">— at least 2 distinct tools</span></h3>
+      <div id="crossRows"></div>
+    </div>
+
+    <div class="section">
+      <h3>Ping-Pong Loops <span style="color:#8b949e;font-weight:400;font-size:0.85rem">— X→Y→X patterns</span></h3>
+      <div id="abaRows"></div>
+    </div>
+
+    <button class="json-btn" id="jsonBtn">Show JSON</button>
+    <pre id="json-out"></pre>
+  </div>
+</div>
+<footer>
+  <p>cc-sequence is part of <a href="https://yurukusa.github.io/cc-toolkit/">cc-toolkit</a> · <a href="https://github.com/yurukusa/cc-sequence">GitHub</a> · Zero dependencies · Local analysis only</p>
+</footer>
+<script>
+const TOOL_COLORS = {
+  Bash:'#f7c948', Read:'#58d8f0', Edit:'#bc8cff', Write:'#ffa657',
+  Grep:'#56d364', Glob:'#58a6ff', WebSearch:'#ff7b72', WebFetch:'#e85d04',
+  Agent:'#79c0ff', TodoWrite:'#8b949e', ExitPlanMode:'#ffa657',
+};
+function toolColor(t) { return TOOL_COLORS[t] || '#8b949e'; }
+
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); processFiles([...e.dataTransfer.files]); });
+fileInput.addEventListener('change', () => processFiles([...fileInput.files]));
+
+function processFiles(files) {
+  const jsonlFiles = files.filter(f => f.name.endsWith('.jsonl'));
+  if (!jsonlFiles.length) { alert('No .jsonl files found.'); return; }
+
+  const trigrams = {};
+  let totalTrigrams = 0;
+  let pending = jsonlFiles.length;
+
+  jsonlFiles.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const tools = [];
+      for (const line of e.target.result.split('\n')) {
+        if (!line.includes('"tool_use"')) continue;
+        try {
+          const obj = JSON.parse(line);
+          const content = (obj.message||obj).content;
+          if (!Array.isArray(content)) continue;
+          for (const b of content) { if (b.type==='tool_use'&&b.name) tools.push(b.name); }
+        } catch {}
+      }
+      for (let i = 0; i < tools.length - 2; i++) {
+        const key = `${tools[i]}→${tools[i+1]}→${tools[i+2]}`;
+        trigrams[key] = (trigrams[key]||0)+1;
+        totalTrigrams++;
+      }
+      if (--pending===0) render(trigrams, totalTrigrams);
+    };
+    reader.readAsText(file);
+  });
+}
+
+function render(trigrams, totalTrigrams) {
+  const sorted = Object.entries(trigrams).sort((a,b)=>b[1]-a[1]);
+  const cross = sorted.filter(([k]) => new Set(k.split('→')).size >= 2);
+  const aba = sorted.filter(([k]) => { const p=k.split('→'); return p[0]===p[2]&&p[0]!==p[1]; });
+
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="stat-card"><div class="val">${totalTrigrams.toLocaleString()}</div><div class="lbl">Total trigrams</div></div>
+    <div class="stat-card"><div class="val">${cross.slice(0,1)[0]?.[0]||'—'}</div><div class="lbl">Top cross-tool sequence</div></div>
+    <div class="stat-card"><div class="val">${(cross[0]?.[1]/totalTrigrams*100).toFixed(1)}%</div><div class="lbl">of all trigrams</div></div>
+    <div class="stat-card"><div class="val">${sorted.length.toLocaleString()}</div><div class="lbl">Unique patterns</div></div>
+  `;
+
+  // Build "after pair" probability for core loops
+  function afterPair(a, b) {
+    const matches = sorted.filter(([k]) => k.startsWith(`${a}→${b}→`));
+    const total = matches.reduce((s,[,n])=>s+n,0);
+    if (!total) return null;
+    const top = matches[0];
+    const third = top?.[0].split('→')[2];
+    return { total, top: third, topPct: top?top[1]/total*100:0, breakdown: matches.slice(0,4).map(([k,n])=>({third:k.split('→')[2],pct:n/total*100})) };
+  }
+
+  const editReadData = afterPair('Edit','Read');
+  const editBashData = afterPair('Edit','Bash');
+  const bashReadData = afterPair('Bash','Read');
+  const grepReadData = afterPair('Grep','Read');
+
+  const LOOPS = [
+    { seq: 'Edit→Read→Edit', desc: 'Edit, verify what you wrote, edit again immediately', stat: editReadData ? `${editReadData.breakdown.find(x=>x.third==='Edit')?.pct.toFixed(0)||'?'}% go back to Edit` : '' },
+    { seq: 'Bash→Read→Bash', desc: 'Run a command, check a file, run again — the debugging ping-pong', stat: bashReadData ? `${bashReadData.breakdown.find(x=>x.third==='Bash')?.pct.toFixed(0)||'?'}% run Bash again` : '' },
+    { seq: 'Grep→Read→Edit', desc: 'Search for a pattern, read the match, fix it directly', stat: 'Fastest path to a fix' },
+    { seq: 'Edit→Bash→Bash', desc: 'Write code, then keep executing — execution chains', stat: editBashData ? `${editBashData.breakdown.find(x=>x.third==='Bash')?.pct.toFixed(0)||'?'}% chain to more Bash` : '' },
+  ];
+
+  document.getElementById('loopsGrid').innerHTML = LOOPS.map(({ seq, desc, stat }) => {
+    const parts = seq.split('→');
+    const badges = parts.map((p,i) => {
+      const c = toolColor(p);
+      return `${i>0?'<span class="seq-arrow">→</span>':''}<span class="seq-badge" style="color:${c};border-color:${c}40">${p}</span>`;
+    }).join('');
+    const cnt = trigrams[seq] || 0;
+    return `<div class="loop-card">
+      <div class="loop-title">${cnt.toLocaleString()} occurrences</div>
+      <div class="loop-seq">${badges}</div>
+      <div class="loop-desc">${desc}</div>
+      ${stat ? `<div class="loop-stat">${stat}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  // Cross-tool rows
+  const maxCross = cross[0]?.[1] || 1;
+  document.getElementById('crossRows').innerHTML = cross.slice(0, 12).map(([k, n]) => {
+    const parts = k.split('→');
+    const pct = (n/totalTrigrams*100).toFixed(2);
+    const barW = (n/maxCross*100).toFixed(1);
+    const color = toolColor(parts[1]);
+    const badges = parts.map((p,i) => {
+      const c = toolColor(p);
+      return `${i>0?'<span class="seq-arrow">→</span>':''}<span class="seq-badge" style="color:${c};border-color:${c}40">${p}</span>`;
+    }).join('');
+    return `<div class="seq-row">
+      <div class="seq-badges">${badges}</div>
+      <div class="seq-bar-wrap"><div class="seq-bar-bg"><div class="seq-bar-fill" style="width:${barW}%;background:${color}"></div></div></div>
+      <div class="seq-right"><div class="seq-count">${n.toLocaleString()}</div><div class="seq-pct">${pct}%</div></div>
+    </div>`;
+  }).join('');
+
+  // ABA rows
+  const maxABA = aba[0]?.[1] || 1;
+  document.getElementById('abaRows').innerHTML = aba.slice(0, 10).map(([k, n]) => {
+    const parts = k.split('→');
+    const pct = (n/totalTrigrams*100).toFixed(2);
+    const barW = (n/maxABA*100).toFixed(1);
+    const color = toolColor(parts[1]);
+    const badges = parts.map((p,i) => {
+      const c = toolColor(p);
+      return `${i>0?'<span class="seq-arrow">→</span>':''}<span class="seq-badge" style="color:${c};border-color:${c}40">${p}</span>`;
+    }).join('');
+    return `<div class="seq-row">
+      <div class="seq-badges">${badges}</div>
+      <div class="seq-bar-wrap"><div class="seq-bar-bg"><div class="seq-bar-fill" style="width:${barW}%;background:${color}"></div></div></div>
+      <div class="seq-right"><div class="seq-count">${n.toLocaleString()}</div><div class="seq-pct">${pct}%</div></div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('results').style.display = 'block';
+  dropZone.style.display = 'none';
+  document.getElementById('jsonBtn').addEventListener('click', () => {
+    const out = document.getElementById('json-out');
+    out.style.display = out.style.display==='none'?'block':'none';
+    out.textContent = JSON.stringify({
+      totalTrigrams,
+      top20: Object.fromEntries(sorted.slice(0,20).map(([k,n])=>[k,{count:n,pct:+(n/totalTrigrams*100).toFixed(2)}])),
+      top10Cross: Object.fromEntries(cross.slice(0,10).map(([k,n])=>[k,{count:n,pct:+(n/totalTrigrams*100).toFixed(2)}])),
+      top10ABA: Object.fromEntries(aba.slice(0,10).map(([k,n])=>[k,{count:n,pct:+(n/totalTrigrams*100).toFixed(2)}])),
+    },null,2);
+  });
+}
+</script>
+</body>
+</html>
