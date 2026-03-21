@@ -1,6 +1,6 @@
 {
   "name": "cc-sequence",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Analyze Claude Code 3-tool sequences (trigrams) \u2014 what follows what follows what?",
   "type": "module",
   "bin": {
